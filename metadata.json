@@ -1,0 +1,6 @@
+{
+  "name": "أثر وتدبّر — بودكاست تدبر سورة النازعات",
+  "description": "بودكاست شبابي حواري ملتزم بالآداب الإسلامية يتدبر قصة نبي الله موسى عليه السلام في سورة النازعات مع نصوص كتب التفسير المعتمدة وتوليد صوتي ثنائي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

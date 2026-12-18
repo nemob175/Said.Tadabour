@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "SiteStats": {
+      "title": "SiteStats",
+      "description": "Global aggregate counters for visitors, clicks, and listener reflections.",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "integer", "description": "Total recorded visitor sessions" },
+        "totalClicks": { "type": "integer", "description": "Total recorded item and chapter clicks" },
+        "totalReflections": { "type": "integer", "description": "Total recorded listener reflections" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last server update timestamp" }
+      },
+      "required": ["totalVisits", "totalClicks", "totalReflections", "updatedAt"]
+    },
+    "ItemMetric": {
+      "title": "ItemMetric",
+      "description": "Click and engagement counter for any chapter, surah, tab, or UI element.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["chapter", "surah", "tab", "action", "tafsir", "closing", "other"], "maxLength": 32 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "surahId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clickCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "category", "label", "clickCount", "updatedAt"]
+    },
+    "ListenerReflection": {
+      "title": "ListenerReflection",
+      "description": "Visitor reflection or comment submitted on a Surah episode, with optional host reply.",
+      "type": "object",
+      "properties": {
+        "surahId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "language": { "type": "string", "enum": ["ar", "en"], "maxLength": 8 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lessonTag": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "commentText": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "isPublished": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostReply": {
+          "type": "object",
+          "properties": {
+            "omarReply": { "type": "string", "minLength": 1, "maxLength": 1500 },
+            "salmaReply": { "type": "string", "minLength": 1, "maxLength": 1500 },
+            "referencedVerse": { "type": "string", "minLength": 1, "maxLength": 240 }
+          },
+          "required": ["omarReply", "salmaReply", "referencedVerse"]
+        },
+        "manualReply": {
+          "type": "object",
+          "properties": {
+            "responder": { "type": "string", "enum": ["omar", "salma", "admin"], "maxLength": 16 },
+            "responderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "replyText": { "type": "string", "minLength": 2, "maxLength": 1500 },
+            "referencedVerse": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "repliedAt": { "type": "string", "format": "date-time" }
+          },
+          "required": ["responder", "responderName", "replyText", "repliedAt"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["surahId", "language", "authorName", "lessonTag", "commentText", "isPublished", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit admin membership document for dashboard moderation.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "AppModule": {
+      "title": "AppModule",
+      "description": "Extensible future application module records managed by admins.",
+      "type": "object",
+      "properties": {
+        "moduleKey": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moduleKey", "title", "enabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/siteStats/{statId}": {
+      "schema": { "$ref": "#/entities/SiteStats" },
+      "description": "Global site counters document (e.g., global)."
+    },
+    "/itemMetrics/{metricId}": {
+      "schema": { "$ref": "#/entities/ItemMetric" },
+      "description": "Per-item and per-chapter click counters."
+    },
+    "/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/ListenerReflection" },
+      "description": "Public listener reflections and host replies."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory."
+    },
+    "/appModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/AppModule" },
+      "description": "Extensible future features configuration."
+    }
+  }
+}

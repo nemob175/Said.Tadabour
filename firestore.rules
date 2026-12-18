@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'said.anwer.said@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSiteStats(data) {
+      return data.keys().hasAll(['totalVisits', 'totalClicks', 'totalReflections', 'updatedAt']) &&
+        data.keys().hasOnly(['totalVisits', 'totalClicks', 'totalReflections', 'updatedAt']) &&
+        data.totalVisits is int && data.totalVisits >= 0 &&
+        data.totalClicks is int && data.totalClicks >= 0 &&
+        data.totalReflections is int && data.totalReflections >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isSafeSiteStatsIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['totalVisits', 'totalClicks', 'totalReflections', 'updatedAt']) &&
+        incoming().totalVisits >= existing().totalVisits &&
+        incoming().totalVisits <= existing().totalVisits + 1 &&
+        incoming().totalClicks >= existing().totalClicks &&
+        incoming().totalClicks <= existing().totalClicks + 1 &&
+        incoming().totalReflections >= existing().totalReflections &&
+        incoming().totalReflections <= existing().totalReflections + 1;
+    }
+
+    function isValidItemMetric(data) {
+      return data.keys().hasAll(['itemId', 'category', 'label', 'clickCount', 'updatedAt']) &&
+        data.keys().hasOnly(['itemId', 'category', 'label', 'surahId', 'clickCount', 'updatedAt']) &&
+        isValidId(data.itemId) &&
+        data.category is string &&
+        data.category in ['chapter', 'surah', 'tab', 'action', 'tafsir', 'closing', 'other'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+        (!('surahId' in data) || (data.surahId is string && data.surahId.size() >= 1 && data.surahId.size() <= 64 && data.surahId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        data.clickCount is int && data.clickCount >= 1 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHostReply(reply) {
+      return reply is map &&
+        reply.keys().hasAll(['omarReply', 'salmaReply', 'referencedVerse']) &&
+        reply.keys().hasOnly(['omarReply', 'salmaReply', 'referencedVerse']) &&
+        reply.omarReply is string && reply.omarReply.size() >= 1 && reply.omarReply.size() <= 1500 &&
+        reply.salmaReply is string && reply.salmaReply.size() >= 1 && reply.salmaReply.size() <= 1500 &&
+        reply.referencedVerse is string && reply.referencedVerse.size() >= 1 && reply.referencedVerse.size() <= 240;
+    }
+
+    function isValidManualReply(reply) {
+      return reply is map &&
+        reply.keys().hasAll(['responder', 'responderName', 'replyText', 'repliedAt']) &&
+        reply.keys().hasOnly(['responder', 'responderName', 'replyText', 'referencedVerse', 'repliedAt']) &&
+        reply.responder is string && reply.responder in ['omar', 'salma', 'admin'] &&
+        reply.responderName is string && reply.responderName.size() >= 1 && reply.responderName.size() <= 40 &&
+        reply.replyText is string && reply.replyText.size() >= 2 && reply.replyText.size() <= 1500 &&
+        (!('referencedVerse' in reply) || (reply.referencedVerse is string && reply.referencedVerse.size() >= 1 && reply.referencedVerse.size() <= 240)) &&
+        reply.repliedAt is timestamp;
+    }
+
+    function isValidReflection(data) {
+      return data.keys().hasAll(['surahId', 'language', 'authorName', 'lessonTag', 'commentText', 'isPublished', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['surahId', 'language', 'authorName', 'lessonTag', 'commentText', 'isPublished', 'authorUid', 'hostReply', 'manualReply', 'createdAt', 'updatedAt']) &&
+        data.surahId is string && data.surahId.size() >= 1 && data.surahId.size() <= 64 && data.surahId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.language is string && data.language in ['ar', 'en'] &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.lessonTag is string && data.lessonTag.size() >= 1 && data.lessonTag.size() <= 120 &&
+        data.commentText is string && data.commentText.size() >= 8 && data.commentText.size() <= 1000 &&
+        data.isPublished is bool &&
+        (!('authorUid' in data) || isValidId(data.authorUid)) &&
+        (!('hostReply' in data) || isValidHostReply(data.hostReply)) &&
+        (!('manualReply' in data) || isValidManualReply(data.manualReply)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role is string && data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppModule(data) {
+      return data.keys().hasAll(['moduleKey', 'title', 'enabled', 'updatedAt']) &&
+        data.keys().hasOnly(['moduleKey', 'title', 'enabled', 'updatedAt']) &&
+        isValidId(data.moduleKey) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.enabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /siteStats/{statId} {
+      allow get: if isValidId(statId) && statId == 'global';
+      allow list: if false;
+      allow create: if isValidId(statId) &&
+        statId == 'global' &&
+        isValidSiteStats(incoming()) &&
+        incoming().totalVisits <= 1 &&
+        incoming().totalClicks <= 1 &&
+        incoming().totalReflections <= 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(statId) &&
+        statId == 'global' &&
+        isValidSiteStats(incoming()) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isSafeSiteStatsIncrement());
+      allow delete: if false;
+    }
+
+    match /itemMetrics/{metricId} {
+      allow get: if isValidId(metricId);
+      allow list: if resource.data.clickCount >= 0;
+      allow create: if isValidId(metricId) &&
+        isValidItemMetric(incoming()) &&
+        incoming().itemId == metricId &&
+        incoming().clickCount == 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(metricId) &&
+        isValidItemMetric(incoming()) &&
+        incoming().itemId == existing().itemId &&
+        incoming().category == existing().category &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['clickCount', 'label', 'updatedAt']) &&
+            incoming().clickCount == existing().clickCount + 1
+          )
+        );
+      allow delete: if isAdmin() && isValidId(metricId);
+    }
+
+    match /reflections/{reflectionId} {
+      allow get: if isValidId(reflectionId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isValidId(reflectionId) &&
+        isValidReflection(incoming()) &&
+        incoming().isPublished == true &&
+        !('hostReply' in incoming()) &&
+        !('manualReply' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('authorUid' in incoming()) || (isSignedIn() && incoming().authorUid == request.auth.uid));
+      allow update: if isAdmin() &&
+        isValidId(reflectionId) &&
+        isValidReflection(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().surahId == existing().surahId &&
+        incoming().language == existing().language &&
+        (!('authorUid' in existing()) || incoming().authorUid == existing().authorUid);
+      allow delete: if isAdmin() && isValidId(reflectionId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(userId) && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /appModules/{moduleId} {
+      allow get: if isValidId(moduleId) && (existing().enabled == true || isAdmin());
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isAdmin() && isValidId(moduleId) && isValidAppModule(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(moduleId) && isValidAppModule(incoming()) && incoming().moduleKey == existing().moduleKey && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(moduleId);
+    }
+  }
+}
