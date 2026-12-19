@@ -184,6 +184,9 @@ async function generateChapterAudio(
     `GEN chapter ${chapter.id} (${language}, ${isMultiSpeaker ? "dual" : "single"} speaker)...`
   );
 
+  const singleVoice =
+    chapter.turns[0]?.speaker === "سلمى" ? "Kore" : "Charon";
+
   const audioData = await withRetry(chapter.id, async () => {
     const interaction = await audioAi.interactions.create({
       model: "gemini-3.8-flash-tts",
@@ -197,7 +200,7 @@ async function generateChapterAudio(
                 { speaker: "Salma", voice: "Kore" },
               ],
             }
-          : [{ language: langTag, voice: "Kore" }],
+          : [{ language: langTag, voice: singleVoice }],
       },
       store: false,
     });

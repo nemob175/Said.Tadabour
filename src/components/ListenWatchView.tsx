@@ -23,6 +23,7 @@ import {
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { isValidAudioUrlAvailable } from "../utils/audioResolver";
 import { trackItemClick } from "../services/firestoreService";
+import { LiveTranscriptBar } from "./LiveTranscriptBar";
 
 interface ListenWatchViewProps {
   language: Language;
@@ -232,13 +233,19 @@ export const ListenWatchView: React.FC<ListenWatchViewProps> = ({
     if (!audio) return;
     const onTime = () => setAudioCurrentTime(audio.currentTime);
     const onMeta = () => setAudioDuration(audio.duration || 0);
+    const onPlay = () => setIsPlayingAudio(true);
+    const onPause = () => setIsPlayingAudio(false);
     const onEnd = () => setIsPlayingAudio(false);
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("loadedmetadata", onMeta);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnd);
     return () => {
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadedmetadata", onMeta);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onEnd);
     };
   }, []);
@@ -1155,6 +1162,16 @@ export const ListenWatchView: React.FC<ListenWatchViewProps> = ({
                     </button>
                   )}
                 </div>
+
+                {/* Synchronized English Script Box — shown ONLY while English audio is playing */}
+                {!isArabic && isThisPlaying && (
+                  <LiveTranscriptBar
+                    chapter={chapter}
+                    audioRef={audioRef}
+                    audioDuration={totalDur}
+                    isPlaying={isThisPlaying}
+                  />
+                )}
               </div>
             );
           })}
